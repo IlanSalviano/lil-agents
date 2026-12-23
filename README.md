@@ -14,6 +14,7 @@ Supports **Claude Code**, **OpenAI Codex**, **GitHub Copilot**, and **Google Gem
 
 - Animated characters rendered from transparent HEVC video
 - Click a character to chat with AI in a themed popover terminal
+- Hold or drag any character to move it out of the way without taking keyboard focus
 - Switch between Claude, Codex, Copilot, and Gemini from the menubar
 - Four visual themes: Peach, Midnight, Cloud, Moss
 - Slash commands: `/clear`, `/copy`, `/help` in the chat input
@@ -23,6 +24,38 @@ Supports **Claude Code**, **OpenAI Codex**, **GitHub Copilot**, and **Google Gem
 - Sound effects on completion
 - First-run onboarding with a friendly welcome
 - Auto-updates via Sparkle
+
+## moving characters
+
+Click briefly to open or close chat. Hold for a quarter second or drag at least
+four points to pick up a companion. An open chat follows and keeps its draft.
+Each character has separate animations for being lifted and shaken sideways.
+The walk video stops until the gesture finishes.
+
+- Drop low on the selected display to keep the character there for this session.
+  Right-click **Voltar ao Dock** to resume walking, or use **Trazer todos de
+  volta ao Dock** in the menu bar. Choosing a special move also returns that
+  character to the Dock.
+- Release at least 130, 150 or 200 points above the Dock walking position
+  (Small, Medium or Large) to trigger a fall. Bruce, Jazz, Bill and Amit deploy
+  parachutes. Zenitsu, Inosuke, Tanjiro and Nezuko brake with lightning, twin
+  blades, a water wheel and petals. Over the icon strip they rest for at least
+  15 seconds before walking. Outside it they stay where they land.
+- With macOS Reduce Motion enabled, a static pose replaces each reaction
+  sequence and high drops also park the character.
+
+Zenitsu uses a dedicated 2×2 sheet for a quiet, legs-down hold. He looks down
+and blinks until a sideways flick triggers his flailing reaction.
+
+The five transparent 4×4 atlases in `LilAgents/Assets.xcassets/pickup-*.imageset`
+use the project's existing characters as references. See
+[the generation prompts](LilAgents/Art/pickup-prompts.json). Each pair of
+rows contains four lift and four shake poses. The landing sheet has one row
+per character in the order listed above.
+
+Run the gesture checks with `swiftc -parse-as-library LilAgents/CharacterDrag.swift Tests/CharacterDragTests.swift -o /tmp/lilagents-drag-tests && /tmp/lilagents-drag-tests`.
+`scripts/verify_drag_runtime.swift` exercises the eight characters in a separate
+macOS review app with the production resources and no AI sessions.
 
 ## character voices
 

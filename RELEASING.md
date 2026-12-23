@@ -23,11 +23,12 @@ de máquina. Não gere outra chave para uma atualização comum.
 3. Arraste o app do DMG para Aplicativos, substituindo a cópia existente.
 4. Ejete o DMG e abra o app de Aplicativos. Amit não deve aparecer no menu.
 5. No menu do lil agents, selecione **Check for Updates…**.
-6. Instale a versão mais recente (**1.3.2**). Após reabrir, Amit deve aparecer junto com os demais.
-7. Clique com o botão direito nele e teste **Lets Flow!** e **Let's make work flow!**.
+6. Instale a versão mais recente (**1.3.3**). Após reabrir, Amit deve aparecer junto com os demais.
+7. Segure o Zenitsu parado e confira se ele olha para baixo com as pernas penduradas.
+8. Balance-o de lado e solte do alto para conferir o pouso com raios. Repita com Amit para ver o paraquedas.
+9. Solte um personagem perto do Dock e use **Voltar ao Dock** no clique direito.
 
-O feed aponta para 1.3.2 (build 9), que adiciona escolha de voz por personagem. Para repetir o teste, reinstale 1.3.0 explicitamente;
-baixar “latest” já entrega a versão com Amit. Não é preciso apagar preferências.
+O feed aponta para 1.3.3 (build 10), que permite arrastar os oito personagens. Para repetir o teste, baixe a versão 1.3.0 pelo número. O link “latest” já entrega a versão com Amit. Não é preciso apagar preferências.
 Builds antigos da edição original usam outro feed/chave e precisam desta instalação
 manual inicial para entrar no canal personalizado.
 
@@ -37,8 +38,8 @@ Requer Xcode, ffmpeg apenas para preparar personagens, GitHub CLI autenticado,
 Developer ID com chave privada e os dois perfis de Keychain descritos acima.
 
 ```sh
-python3 scripts/release.py prepare --version 1.3.2 --build 9 --notes-file distribution/release-notes/1.3.2.md
-python3 scripts/release.py publish --version 1.3.2 --update-feed
+python3 scripts/release.py prepare --version 1.3.3 --build 10 --notes-file distribution/release-notes/1.3.3.md
+python3 scripts/release.py publish --version 1.3.3 --update-feed
 ```
 
 Para próximas versões, aumente `MARKETING_VERSION` e `CURRENT_PROJECT_VERSION`
@@ -68,8 +69,8 @@ atualizações desativadas. Para distribuição remota, use `scripts/release.py`
 
 Além dos checks do pipeline, `scripts/verify_release_cast.swift` verifica a
 presença/ausência real dos personagens em um app de teste isolado.
-`scripts/verify_remote_update.swift` usa o Sparkle real com o bundle 1.3.0 e o feed
-remoto para confirmar que o build 9 é oferecido. Essa checagem não instala nada.
+`scripts/verify_remote_update.swift` usa o Sparkle real com o bundle de uma versão anterior e o feed
+remoto para confirmar que o build 10 é oferecido. Essa checagem não instala nada.
 A troca completa via interface fica disponível para o teste manual descrito acima.
 
 Referência: https://sparkle-project.org/documentation/publishing/

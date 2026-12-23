@@ -23,6 +23,21 @@ Este repositório contém os instaladores, notas e feed desta edição. Não é 
 atualização do autor original. Se você tem uma versão antiga com o feed original,
 instale uma das versões daqui uma vez para passar a receber este canal.
 
+## Mover personagens (1.3.3)
+
+Clique e segure um personagem ou arraste-o para liberar espaço na tela. Um clique
+rápido continua abrindo o chat. Se a conversa estiver aberta, ela acompanha
+o personagem e preserva o rascunho.
+
+- Solte perto do Dock para deixá-lo ali durante a sessão. Clique com o botão
+  direito e escolha **Voltar ao Dock**, ou use **Trazer todos de volta ao Dock**
+  no menu da barra.
+- Balance o personagem para os lados ou solte do alto para ver sua reação.
+  Bruce, Jazz, Bill e Amit abrem paraquedas. Zenitsu, Inosuke, Tanjiro e Nezuko
+  pousam com raios, lâminas, água e pétalas.
+- Com **Reduzir Movimento** ativo no macOS, as poses ficam estáticas e o
+  personagem permanece onde você o soltar.
+
 ## Vozes por personagem (1.3.2)
 
 Abra **Voices → personagem** na barra ou **Voice** no clique direito. Escolha entre
@@ -41,8 +56,8 @@ permitem testar e salvar uma voz; áudios gravados nas animações não são alt
 4. Selecione **Check for Updates…** e instale a versão mais recente.
 5. Após reabrir, Amit aparece com os especiais **Lets Flow!** e **Let's make work flow!**.
 
-A atualização entrega o app completo, incluindo Amit e as opções de voz da versão 1.3.2. Use o instalador 1.3.0 específico para repetir
-esse teste; o link de versão mais recente já inclui Amit.
+A atualização entrega o app completo, incluindo Amit, as opções de voz e o arraste.
+Para repetir esse teste, use o instalador 1.3.0. O link de versão mais recente já inclui Amit.
 
 Os personagens inspirados em pessoas reais são interpretações fictícias e não
 representações oficiais dessas pessoas ou empresas. As falas usam uma voz do macOS.

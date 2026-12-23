@@ -87,6 +87,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(NSMenuItem.separator())
 
+        menu.addItem(withTitle: "Trazer todos de volta ao Dock", action: #selector(returnAllToDock), keyEquivalent: "")
+
         let soundItem = NSMenuItem(title: "Sounds", action: #selector(toggleSounds(_:)), keyEquivalent: "")
         soundItem.state = .on
         menu.addItem(soundItem)
@@ -275,6 +277,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let visible = !char.isManuallyVisible
         char.setManuallyVisible(visible)
         sender.state = visible ? .on : .off
+    }
+
+    @objc func returnAllToDock() {
+        controller?.characters.forEach { $0.returnToDock() }
     }
 
     @objc func toggleSounds(_ sender: NSMenuItem) {

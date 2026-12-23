@@ -16,6 +16,7 @@ class LilAgentsController {
     private static let visibleAtLaunch: Set<String> = ["Zenitsu", "Inosuke", "Tanjiro", "Nezuko", "Bill", "Amit"]
     var debugWindow: NSWindow?
     var pinnedScreenIndex: Int = -1
+    private(set) var visibleFrame: CGRect?
     private static let onboardingKey = "hasCompletedOnboarding"
     private var isHiddenForEnvironment = false
 
@@ -442,6 +443,7 @@ class LilAgentsController {
     }
 
     private func restartAfterSystemChange() {
+        characters.forEach { $0.cancelPress() }
         cachedDockPrefs = nil
         startDisplayLink()
     }
@@ -504,6 +506,7 @@ class LilAgentsController {
 
     func tick() {
         guard let screen = activeScreen else { return }
+        visibleFrame = screen.visibleFrame
         guard updateEnvironmentVisibility(for: screen) else { return }
 
         let screenWidth = screen.frame.width
@@ -524,7 +527,7 @@ class LilAgentsController {
         let now = CACurrentMediaTime()
         let anyBusy = activeChars.contains { $0.isWalking || $0.isPlayingSpecial }
         for char in activeChars {
-            if char.isIdleForPopover { continue }
+            if char.isIdleForPopover || !char.isOnDock { continue }
             if char.isPaused && now >= char.pauseEndTime && anyBusy {
                 char.pauseEndTime = now + Double.random(in: 5.0...10.0)
             }
@@ -533,7 +536,11 @@ class LilAgentsController {
             char.update(dockX: dockX, dockWidth: dockWidth, dockTopY: dockTopY)
         }
 
-        let sorted = activeChars.sorted { $0.positionProgress < $1.positionProgress }
+        let sorted = activeChars.sorted {
+            if $0.isHeld != $1.isHeld { return $1.isHeld }
+            if $0.isParked != $1.isParked { return $1.isParked }
+            return $0.positionProgress < $1.positionProgress
+        }
         for (i, char) in sorted.enumerated() {
             char.window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + i)
         }
