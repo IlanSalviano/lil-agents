@@ -54,13 +54,33 @@ class CharacterContentView: NSView {
         return hitRect.contains(localPoint) ? self : nil
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func mouseDown(with event: NSEvent) {
-        character?.handleClick()
+        guard let window else { return }
+        character?.press(at: window.convertPoint(toScreen: event.locationInWindow))
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        character?.drag(to: NSEvent.mouseLocation)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard let character, let window else { return }
+        // A queued click can arrive after the cursor has already moved away.
+        let point = character.isHeld ? NSEvent.mouseLocation : window.convertPoint(toScreen: event.locationInWindow)
+        character.release(at: point)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         guard let character else { return nil }
         let menu = NSMenu(title: character.name)
+        if character.isParked {
+            let item = NSMenuItem(title: "Voltar ao Dock", action: #selector(WalkerCharacter.returnToDock), keyEquivalent: "")
+            item.target = character
+            menu.addItem(item)
+            menu.addItem(.separator())
+        }
         for (index, move) in character.specialMoves.enumerated() {
             let item = NSMenuItem(title: move.title ?? "Special \(index + 1)",
                                   action: #selector(WalkerCharacter.performSpecialFromMenu(_:)), keyEquivalent: "")

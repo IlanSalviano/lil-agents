@@ -55,6 +55,7 @@ class WalkerCharacter {
             return CharacterSize(rawValue: raw) ?? .large
         }
         set {
+            cancelPress()
             UserDefaults.standard.set(newValue.rawValue, forKey: "\(name)Size")
             updateDimensions()
         }
@@ -204,12 +205,17 @@ class WalkerCharacter {
         let y = dockTopY - bottomPadding + yOffset
 
         let contentRect = CGRect(x: 0, y: y, width: displayWidth, height: displayHeight)
-        window = NSWindow(
+        // Dragging a companion must leave the editor in the foreground.
+        let panel = NSPanel(
             contentRect: contentRect,
-            styleMask: .borderless,
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
+        panel.becomesKeyOnlyIfNeeded = true
+        panel.hidesOnDeactivate = false
+        panel.isMovable = false
+        window = panel
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
@@ -240,6 +246,7 @@ class WalkerCharacter {
     // MARK: - Visibility
 
     func setManuallyVisible(_ visible: Bool) {
+        if !visible { endPress() }
         isManuallyVisible = visible
         if visible {
             if environmentHiddenAt == nil {
@@ -260,6 +267,7 @@ class WalkerCharacter {
     func hideForEnvironment() {
         guard environmentHiddenAt == nil else { return }
 
+        endPress()
         environmentHiddenAt = CACurrentMediaTime()
         wasPopoverVisibleBeforeEnvironmentHide = popoverWindow?.isVisible ?? false
         wasBubbleVisibleBeforeEnvironmentHide = thinkingBubbleWindow?.isVisible ?? false
@@ -303,9 +311,177 @@ class WalkerCharacter {
         }
     }
 
+    // MARK: - Picking up and parking
+
+    private var pressState: CharacterDrag?
+    private var pickup: PickupAnimation?
+    // Relative to the selected display, so changing displays keeps the character reachable.
+    private var parkedPosition: CGPoint?
+    var isParked: Bool { parkedPosition != nil }
+    private var fall: CharacterFall?
+    var isHeld: Bool { pressState?.liftedAt != nil }
+    var isFalling: Bool { fall != nil }
+    var isOnDock: Bool { !isParked && !isHeld && !isFalling }
+    private var placementFrame: CGRect {
+        controller?.visibleFrame ?? window.screen?.visibleFrame ?? window.frame
+    }
+
+    func press(at point: CGPoint, time: CFTimeInterval = CACurrentMediaTime()) {
+        guard isManuallyVisible, environmentHiddenAt == nil, !isFalling else { return }
+        if pressState != nil { endPress() }
+        let frame = window.frame
+        var center = CGPoint(x: frame.midX, y: frame.midY)
+        if isPlayingSpecial {
+            // Anchor to the body, not the much larger special-effects canvas.
+            let layout = CharacterAnimationLayout.forVideo(videoName)
+            let ground = frame.minY + frame.height * animationLayout.bottomPaddingFraction(at: animationTime)
+            center.y = ground + size.height * layout.canvasScale * (0.5 - layout.bottomPaddingFraction(at: 0))
+        }
+        pressState = CharacterDrag(pointer: point, center: center, time: time)
+        queuePlayer.pause()
+    }
+
+    private var dockCenterY: CGFloat {
+        (lastDockGeometry?.topY ?? placementFrame.minY) + yOffset
+            + displayHeight * (0.5 - animationLayout.bottomPaddingFraction(at: 0))
+    }
+
+    // Keep the normal video center as the grab reference, even while the
+    // window widens for outstretched arms or grows upward for the canopy.
+    private var spriteCenter: CGPoint {
+        let bodyHalfHeight = size.height * (name == "Nezuko" ? 0.22 : 0.34)
+        return CGPoint(x: window.frame.width / 2,
+                       y: displayHeight * animationLayout.bottomPaddingFraction(at: 0) + bodyHalfHeight)
+    }
+
+    func drag(to point: CGPoint, time: CFTimeInterval = CACurrentMediaTime()) {
+        guard var state = pressState else { return }
+        let wasHeld = isHeld
+        state.track(point, at: time)
+        if state.liftedAt != nil { state.swing(at: time) }
+        pressState = state
+        guard isHeld, let host = window.contentView?.layer else { return }
+        if !wasHeld {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            defer { CATransaction.commit() }
+            if isPlayingSpecial {
+                walkEndPos = positionProgress
+                finishSpecial(restoreWalk: true)
+            }
+            playbackGeneration += 1
+            isPreparingPlayback = false
+            isWalking = false
+            isPaused = true
+            actionPhraseExpiry = 0
+            playerLayer.removeAnimation(forKey: "landing")
+            pickup = PickupAnimation(name: name, host: host, height: size.height,
+                                     facingRight: goingRight, color: characterColor)
+            playerLayer.isHidden = pickup != nil
+            queuePlayer.seek(to: .zero)
+            if pickup != nil {
+                window.setContentSize(CGSize(width: size.height * 1.12, height: displayHeight))
+            }
+        }
+        placeManually(center: state.center, in: placementFrame)
+        pickup?.draw(state, at: time, center: spriteCenter)
+        updatePopoverPosition()
+    }
+
+    func release(at point: CGPoint, time: CFTimeInterval = CACurrentMediaTime()) {
+        guard pressState != nil else { return }
+        drag(to: point, time: time)
+        guard isHeld else {
+            pressState = nil
+            handleClick()
+            return
+        }
+        let center = CGPoint(x: window.frame.midX, y: window.frame.midY)
+        if let pickup, pickup.canFall,
+           let fall = CharacterFall(center: center, ground: dockCenterY, height: size.height,
+                                    parachute: pickup.usesParachute, time: time) {
+            pressState = nil
+            parkedPosition = nil
+            self.fall = fall
+            window.ignoresMouseEvents = true
+            if pickup.usesParachute {
+                window.setContentSize(CGSize(width: size.height * 1.2, height: size.height * 1.5))
+            }
+            updateFall(fall, at: time)
+        } else {
+            park(at: center)
+            endPress(landing: true)
+        }
+    }
+
+    private func park(at center: CGPoint) {
+        let frame = placementFrame
+        parkedPosition = CGPoint(x: (center.x - frame.minX) / max(1, frame.width),
+                                 y: (center.y - frame.minY) / max(1, frame.height))
+    }
+
+    private func updateFall(_ fall: CharacterFall, at time: CFTimeInterval) {
+        let y = dockCenterY + fall.remaining(at: time)
+        window.setFrameOrigin(CGPoint(x: fall.x - window.frame.width / 2, y: y - displayHeight / 2))
+        pickup?.drawFall(fall, at: time, center: spriteCenter)
+        updatePopoverPosition()
+        guard fall.braking(at: time) >= 1.25, let dock = lastDockGeometry else { return }
+        // Never teleport sideways when the user drops outside the icon strip.
+        let left = dock.x + size.height * videoWidth / videoHeight / 2 + currentFlipCompensation
+        if currentTravelDistance > 0 && (left...left + currentTravelDistance).contains(fall.x) {
+            positionProgress = (fall.x - left) / currentTravelDistance
+        } else {
+            park(at: CGPoint(x: fall.x, y: dockCenterY))
+        }
+        endPress(landing: true)
+        pauseEndTime = time + 15
+    }
+
+    // Sleep or a display switch can swallow mouseUp.
+    func cancelPress() {
+        guard pressState != nil || isFalling else { return }
+        endPress()
+        if (isWalking || isPlayingSpecial) && !isPreparingPlayback { queuePlayer.play() }
+    }
+
+    private func endPress(landing: Bool = false) {
+        pressState = nil
+        fall = nil
+        guard let animation = pickup else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        pickup = nil
+        window.ignoresMouseEvents = false
+        enterPause()
+        updateDimensions()
+        animation.remove(from: playerLayer, landing: landing)
+        updatePopoverPosition()
+    }
+
+    private func placeManually(center: CGPoint, in frame: CGRect) {
+        let bounds = window.frame.size
+        let padding = bounds.height * animationLayout.bottomPaddingFraction(at: 0)
+        let visible = CharacterDrag.clampedCenter(center, size: bounds, padding: padding, in: frame)
+        window.setFrameOrigin(CGPoint(x: visible.x - bounds.width / 2, y: visible.y - bounds.height / 2))
+    }
+
+    @objc func returnToDock() {
+        guard isParked || isFalling else { return }
+        cancelPress()
+        parkedPosition = nil
+        playerLayer.removeAnimation(forKey: "landing")
+        if let dock = lastDockGeometry {
+            placeWindow(dockX: dock.x, dockTopY: dock.topY)
+            updatePopoverPosition()
+        }
+        pauseEndTime = CACurrentMediaTime() + 1
+    }
+
     // MARK: - Click Handling & Popover
 
     func handleClick() {
+        if !isIdleForPopover { NSApp.activate() }
         if isOnboarding {
             openOnboardingPopover()
             return
@@ -699,18 +875,25 @@ class WalkerCharacter {
 
     func updatePopoverPosition() {
         guard let popover = popoverWindow, isIdleForPopover else { return }
-        guard let screen = NSScreen.main else { return }
 
         let charFrame = window.frame
         let popoverSize = popover.frame.size
+        let frame = placementFrame.insetBy(dx: 4, dy: 4)
+        let above = charFrame.maxY - 15
+        let below = charFrame.minY + 15 - popoverSize.height
         var x = charFrame.midX - popoverSize.width / 2
-        let y = charFrame.maxY - 15
-
-        let screenFrame = screen.frame
-        x = max(screenFrame.minX + 4, min(x, screenFrame.maxX - popoverSize.width - 4))
-        let clampedY = min(y, screenFrame.maxY - popoverSize.height - 4)
-
-        popover.setFrameOrigin(NSPoint(x: x, y: clampedY))
+        var y = above
+        if above + popoverSize.height > frame.maxY {
+            if below >= frame.minY {
+                y = below
+            } else {
+                // A short display may only have room beside the character.
+                x = charFrame.midX < frame.midX ? charFrame.maxX : charFrame.minX - popoverSize.width
+                y = charFrame.midY - popoverSize.height / 2
+            }
+        }
+        popover.setFrameOrigin(CGPoint(x: max(frame.minX, min(x, frame.maxX - popoverSize.width)),
+                                       y: max(frame.minY, min(y, frame.maxY - popoverSize.height))))
     }
 
     // MARK: - Thinking Bubble
@@ -819,8 +1002,10 @@ class WalkerCharacter {
         let bubbleW = max(ceil(textSize.width) + padding * 2, 48)
 
         let charFrame = window.frame
-        let x = charFrame.midX - bubbleW / 2
-        let y = charFrame.origin.y + charFrame.height * 0.88
+        let frame = placementFrame
+        let x = max(frame.minX, min(charFrame.midX - bubbleW / 2, frame.maxX - bubbleW))
+        let above = charFrame.minY + charFrame.height * 0.88
+        let y = above + h <= frame.maxY ? above : max(frame.minY, charFrame.minY - h)
         thinkingBubbleWindow?.setFrame(CGRect(x: x, y: y, width: bubbleW, height: h), display: false)
 
         let borderColor = isCompletion ? t.bubbleCompletionBorder.cgColor : t.bubbleBorder.cgColor
@@ -1104,12 +1289,13 @@ class WalkerCharacter {
     @objc func performSpecialFromMenu(_ sender: NSMenuItem) {
         guard environmentHiddenAt == nil, isManuallyVisible else { return }
         if isIdleForPopover { closePopover() }
+        returnToDock()
         startSpecial(at: sender.tag)
     }
 
     private func approachCompanion(named name: String) -> WalkerCharacter? {
         controller?.characters.first {
-            $0 !== self && $0.name == name && $0.isManuallyVisible && $0.environmentHiddenAt == nil
+            $0 !== self && $0.name == name && $0.isOnDock && $0.isManuallyVisible && $0.environmentHiddenAt == nil
         }
     }
 
@@ -1191,7 +1377,7 @@ class WalkerCharacter {
             DispatchQueue.main.async {
                 guard let self, generation == self.playbackGeneration else { return }
                 self.isPreparingPlayback = false
-                guard finished, (self.isWalking || self.isPlayingSpecial),
+                guard finished, self.pressState == nil, (self.isWalking || self.isPlayingSpecial),
                       self.environmentHiddenAt == nil, self.isManuallyVisible else { return }
                 self.queuePlayer.play()
             }
@@ -1208,7 +1394,7 @@ class WalkerCharacter {
     private func targetPosition(from start: CGFloat, amount: CGFloat, preferRight: Bool) -> CGFloat {
         let minSeparation: CGFloat = 0.12
         var end = preferRight ? min(start + amount, 1.0) : max(start - amount, 0.0)
-        for sibling in controller?.characters ?? [] where sibling !== self && sibling.isManuallyVisible {
+        for sibling in controller?.characters ?? [] where sibling !== self && sibling.isOnDock && sibling.isManuallyVisible {
             let sibPos = sibling.positionProgress
             guard abs(end - sibPos) < minSeparation else { continue }
             end = preferRight ? max(start, sibPos - minSeparation)
@@ -1265,7 +1451,17 @@ class WalkerCharacter {
         // doesn't compress dock travel distance mid-animation.
         let baseWidth = size.height * (videoWidth / videoHeight)
         currentTravelDistance = max(dockWidth - baseWidth, 0)
-        if isIdleForPopover {
+        if let fall {
+            updateFall(fall, at: CACurrentMediaTime())
+            updateThinkingBubble()
+            return
+        }
+        if let pressState {
+            drag(to: pressState.pointer)
+            updateThinkingBubble()
+            return
+        }
+        if isParked || isIdleForPopover {
             placeWindow(dockX: dockX, dockTopY: dockTopY)
             updatePopoverPosition()
             updateThinkingBubble()
@@ -1291,7 +1487,7 @@ class WalkerCharacter {
             let progress = SpecialTravel.progress(time: elapsed, start: activeSpecialDashAt,
                                                   duration: activeSpecialTravelDuration)
             if let target = activeApproachTarget, !specialHasDashed {
-                guard target.isManuallyVisible, target.environmentHiddenAt == nil else {
+                guard target.isOnDock, target.isManuallyVisible, target.environmentHiddenAt == nil else {
                     finishSpecial(restoreWalk: true)
                     enterPause()
                     placeWindow(dockX: dockX, dockTopY: dockTopY)
@@ -1344,6 +1540,12 @@ class WalkerCharacter {
     }
 
     private func placeWindow(dockX: CGFloat, dockTopY: CGFloat) {
+        if let parkedPosition {
+            let frame = placementFrame
+            placeManually(center: CGPoint(x: frame.minX + parkedPosition.x * frame.width,
+                                          y: frame.minY + parkedPosition.y * frame.height), in: frame)
+            return
+        }
         let baseWidth = size.height * (videoWidth / videoHeight)
         let centerX = dockX + currentTravelDistance * positionProgress + baseWidth / 2 + currentFlipCompensation
         let origin = animationLayout.windowOrigin(
