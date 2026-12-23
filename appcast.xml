@@ -3,13 +3,13 @@
     <channel>
         <title>lil agents</title>
         <item>
-            <title>1.3.2</title>
-            <pubDate>Tue, 03 Nov 2026 22:14:37 -0300</pubDate>
-            <sparkle:version>9</sparkle:version>
-            <sparkle:shortVersionString>1.3.2</sparkle:shortVersionString>
+            <title>1.3.3</title>
+            <pubDate>Wed, 23 Dec 2026 13:16:35 -0300</pubDate>
+            <sparkle:version>10</sparkle:version>
+            <sparkle:shortVersionString>1.3.3</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>lil agents 1.3.2 (build 9) — vozes por personagem</p><p>Escolha uma voz diferente para cada personagem no menu Voices da barra ou em Voice no clique direito. As vozes instaladas são agrupadas por idioma e identificadas como Standard, Enhanced ou Premium.</p><p>Use Test Voice para ouvir uma prévia e Stop Preview para interrompê-la. A preferência é salva por personagem. Automatic escolhe a melhor qualidade disponível no idioma padrão; se uma voz salva ficar indisponível, o app usa uma alternativa sem apagar a escolha.</p><p>As escolhas se aplicam às falas sintetizadas de Bill e Amit e às prévias de todos os personagens. Áudios gravados nas animações não são alterados. A prévia explícita funciona mesmo com Sounds desligado.</p><p>Vozes Enhanced e Premium precisam estar instaladas no macOS. O menu inclui o guia da Apple para baixar outras vozes.</p><p>DMG universal para Intel e Apple Silicon, assinado e notarizado pela Apple. Requer macOS 14 ou posterior. Arraste o app para Aplicativos ou use Check for Updates… no menu da versão instalada.</p>]]></description>
-            <enclosure url="https://github.com/IlanSalviano/lilagents-releases/releases/download/v1.3.2/lil-agents-1.3.2-universal.dmg" length="125813109" type="application/octet-stream" sparkle:edSignature="kE42/aJaA870u5LIvDjoVYTAUd7IM6KYS6D7K5F+Lu4Og0fUdUUBLUD9htmokXyBNoc78aUn/+e27H1AULv3Dg=="/>
+            <description><![CDATA[<p>lil agents 1.3.3 (build 10) — arraste os personagens pelo Mac</p><p>Um personagem cobriu o texto? Clique e segure para levantá-lo ou comece a arrastar. Um clique rápido continua abrindo o chat. Se a conversa já estiver aberta, ela acompanha o personagem e mantém o rascunho.</p><p>Cada um dos oito personagens reage de um jeito quando você o levanta ou balança de lado. Zenitsu segura a gola, olha para baixo e pisca de medo. Jazz protege a bolsa e Bill tenta segurar os óculos.</p><p>Solte perto do Dock para deixar o personagem onde quiser durante a sessão. Use “Voltar ao Dock” no clique direito ou “Trazer todos de volta ao Dock” no menu da barra para retomar as caminhadas.</p><p>Solte do alto para ver a queda. Bruce, Jazz, Bill e Amit abrem paraquedas. Zenitsu, Inosuke, Tanjiro e Nezuko freiam com raios, lâminas, água e pétalas. Com “Reduzir Movimento” ativo no macOS, as reações usam poses estáticas e o personagem fica onde você soltar.</p><p>DMG universal para Intel e Apple Silicon, assinado e notarizado pela Apple. Requer macOS 14 ou posterior. Arraste o app para Aplicativos ou use Check for Updates… no menu da versão instalada.</p>]]></description>
+            <enclosure url="https://github.com/IlanSalviano/lilagents-releases/releases/download/v1.3.3/lil-agents-1.3.3-universal.dmg" length="132627119" type="application/octet-stream" sparkle:edSignature="gJLxxYbXugF8bvqd41GrZmTJKQpae8ldrWluuQHafU0k3d9WXmdVaNJGynGX5ckNRia4WekLOc7iqTYCCGyPAA=="/>
         </item>
     </channel>
 </rss>
